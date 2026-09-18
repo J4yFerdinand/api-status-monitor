@@ -1,0 +1,15 @@
+[project]
+name = "api-status-monitor"
+version = "0.1.0"
+description = "A lightweight API status monitoring application"
+requires-python = ">=3.12"
+dependencies = [
+  "fastapi",
+  "uvicorn[standar]",
+]
+
+[dependency-groups]
+dev = [
+  "pytest",
+  "ruff",
+]
