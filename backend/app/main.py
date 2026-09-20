@@ -1,6 +1,9 @@
 from fastapi import FastAPI, HTTPException, status
 from pydantic import BaseModel
 
+from app.checker import check_url
+from app.status import build_health_result
+
 class EndpointCreate(BaseModel):
   name: str
   url: str
@@ -93,3 +96,18 @@ async def delete_endpoint(endpoint_id: int):
     )
   
   del endpoints[endpoint_id]
+
+@app.post("/endpoints/{endpoint_id}/check")
+async def check_endpoint(endpoint_id: int):
+  endpoint = endpoints.get(endpoint_id)
+
+  if endpoint is None:
+    raise HTTPException(
+      status_code=404,
+      detail="Endpoint not found",
+    )
+
+  result = await check_url(endpoint["url"])
+  health_result = build_health_result(result)
+
+  return health_result
