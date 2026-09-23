@@ -161,7 +161,7 @@ async def check_endpoint(endpoint_id: int):
       },
     )
 
-  result = await check_url(endpoint["url"])
+  result = await check_url(str(endpoint["url"]))
   health_result = build_health_result(result)
 
   return health_result
