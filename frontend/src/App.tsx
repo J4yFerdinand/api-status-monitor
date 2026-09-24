@@ -3,6 +3,23 @@ import type { Endpoint } from './types/endpoints';
 import type { EndpointStatus } from './types/health';
 import './App.css';
 
+async function checkEndpoint(endpointId: number) {
+  const response = await fetch(
+    `http://localhost:8000/endpoints/${endpointId}/check`,
+    {
+      method: 'POST',
+    }
+  )
+
+  if (!response.ok) {
+    throw new Error('Failed to check endpoint')
+  }
+
+  const data: EndpointStatus = await response.json()
+
+  return data
+}
+
 function getStatusLabel(status: EndpointStatus['status']) {
   switch (status) {
     case 'operational':
@@ -37,25 +54,9 @@ function App() {
   const [isLoading, setIsLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [statuses, setStatuses] = useState<Record<number, EndpointStatus>>({})
+  const [checkingEndpoints, setCheckingEndpoints] = useState<number[]>([])
 
   useEffect(() => {
-    async function checkEndpoint(endpointId: number) {
-      const response = await fetch(
-        `http://localhost:8000/endpoints/${endpointId}/check`,
-        {
-          method: 'POST',
-        }
-      )
-
-      if (!response.ok) {
-        throw new Error('Failed to check endpoint')
-      }
-
-      const data: EndpointStatus = await response.json()
-
-      return data
-    }
-
     async function fetchEndpoints() {
       try {
         const response = await fetch('http://localhost:8000/endpoints')
@@ -86,6 +87,23 @@ function App() {
     fetchEndpoints()
   }, [])
 
+  async function handleManualCheck(endpointId: number) {
+    setCheckingEndpoints((current) => [...current, endpointId])
+
+    try {
+      const status = await checkEndpoint(endpointId)
+
+      setStatuses((currentStatuses) => ({
+        ...currentStatuses,
+        [endpointId]: status,
+      }))
+    } finally {
+      setCheckingEndpoints((current) =>
+        current.filter((id) => id !== endpointId),
+      )
+    }
+  }
+
   return (
     <main className="dashboard">
       <h1>API Status Monitor</h1>
@@ -104,6 +122,7 @@ function App() {
         <ul className="endpoint-list">
           {endpoints.map((endpoint) => {
             const status = statuses[endpoint.id]
+            const isChecking = checkingEndpoints.includes(endpoint.id)
 
             return (
               <li key={endpoint.id} className="endpoint-item">
@@ -113,9 +132,11 @@ function App() {
                   </strong>
 
                   <span className="endpoint-status">
-                    {status
-                      ? getStatusLabel(status.status)
-                      : '⏳ Checking...'}
+                    {isChecking
+                      ? '⏳ Checking...'
+                      : status
+                        ? getStatusLabel(status.status)
+                        : '⏳ Checking...'}
                   </span>
                 </div>
 
@@ -123,7 +144,7 @@ function App() {
                   {endpoint.method} · {endpoint.url}
                 </div>
 
-                {status && (
+                {!isChecking && status && (
                   <div className="endpoint-result">
                     {status.latency} ms ·{' '}
                     {status.status_code !== null
@@ -131,6 +152,14 @@ function App() {
                       : getErrorLabel(status.error ?? 'Unknown error')}
                   </div>
                 )}
+
+                <button
+                  type="button"
+                  onClick={() => handleManualCheck(endpoint.id)}
+                  disabled={isChecking}
+                >
+                  {isChecking ? 'Checking...' : 'Check'}
+                </button>
               </li>
             )
           })}
