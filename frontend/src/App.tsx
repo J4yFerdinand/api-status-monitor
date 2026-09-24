@@ -16,6 +16,22 @@ function getStatusLabel(status: EndpointStatus['status']) {
   }
 }
 
+function getErrorLabel(error: string) {
+  switch (error) {
+    case 'timeout':
+      return 'Timeout'
+
+    case 'connection_error':
+      return 'Connection error'
+
+    case 'invalid_response':
+      return 'Invalid response'
+
+    default:
+      return error
+  }
+}
+
 function App() {
   const [endpoints, setEndpoints] = useState<Endpoint[]>([])
   const [isLoading, setIsLoading] = useState(true)
@@ -71,33 +87,50 @@ function App() {
   }, [])
 
   return (
-    <main>
+    <main className="dashboard">
       <h1>API Status Monitor</h1>
 
-      {isLoading && <p>Loading endpoints...</p>}
-      {!isLoading && error && <p>{error}</p>}
+      {isLoading && <p className="dashboard-message">Loading endpoints...</p>}
+
+      {!isLoading && error && (
+        <p className="dashboard-message">{error}</p>
+      )}
 
       {!isLoading && !error && endpoints.length === 0 && (
-        <p>No endpoints registered yet.</p>
+        <p className="dashboard-message">No endpoints registered yet.</p>
       )}
 
       {!isLoading && !error && endpoints.length > 0 && (
-        <ul>
+        <ul className="endpoint-list">
           {endpoints.map((endpoint) => {
             const status = statuses[endpoint.id]
 
             return (
-              <li key={endpoint.id}>
-                <strong>{endpoint.name}</strong>
+              <li key={endpoint.id} className="endpoint-item">
+                <div className="endpoint-header">
+                  <strong className="endpoint-name">
+                    {endpoint.name}
+                  </strong>
 
-                <div>
-                  {status
-                    ? getStatusLabel(status.status)
-                    : '⏳ Checking...'}
+                  <span className="endpoint-status">
+                    {status
+                      ? getStatusLabel(status.status)
+                      : '⏳ Checking...'}
+                  </span>
                 </div>
-                <div>
+
+                <div className="endpoint-details">
                   {endpoint.method} · {endpoint.url}
                 </div>
+
+                {status && (
+                  <div className="endpoint-result">
+                    {status.latency} ms ·{' '}
+                    {status.status_code !== null
+                      ? `HTTP ${status.status_code}`
+                      : getErrorLabel(status.error ?? 'Unknown error')}
+                  </div>
+                )}
               </li>
             )
           })}

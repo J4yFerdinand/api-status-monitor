@@ -14,6 +14,14 @@
   line-height: 1.1;
 }
 
+.endpoint-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: 12px;
+}
+
 .endpoint-item {
   padding: 16px;
   border: 1px solid #2e323d;
@@ -21,13 +29,29 @@
   background: #181b22;
 }
 
+.endpoint-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+
 .endpoint-name {
-  margin: 0 0 4px;
+  margin: 0;
   font-size: 18px;
 }
 
+.endpoint-status {
+  white-space: nowrap;
+}
+
 .endpoint-details {
-  margin: 0;
+  margin-top: 6px;
+  color: #9ca3af;
+}
+
+.endpoint-result {
+  margin-top: 6px;
   color: #9ca3af;
 }
 
