@@ -1,3 +1,5 @@
+import asyncio
+from contextlib import asynccontextmanager
 from typing import Literal
 
 from fastapi import FastAPI, HTTPException, Request, status
@@ -6,7 +8,15 @@ from fastapi.responses import JSONResponse
 from pydantic import BaseModel, HttpUrl
 
 from app.checker import check_url
+from app.monitor import monitor
 from app.status import build_health_result
+from app.storage import (
+  create_endpoint,  # POST
+  delete_endpoint,  # DELETE
+  get_endpoint,  # GET /id
+  list_endpoints,  # GET
+  update_endpoint,  # PATCH
+)
 
 
 class EndpointCreate(BaseModel):
@@ -19,7 +29,17 @@ class EndpointUpdate(BaseModel):
   url: HttpUrl | None = None
   method: Literal["GET"] | None = None
 
-app = FastAPI()
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+  monitor_task = asyncio.create_task(
+    monitor()
+  )
+
+  yield
+
+  monitor_task.cancel()
+
+app = FastAPI(lifespan=lifespan)
 
 app.add_middleware(
   CORSMiddleware,
@@ -29,8 +49,6 @@ app.add_middleware(
   allow_headers=["*"]
 )
 
-endpoints = {}
-next_endpoint_id = 1
 
 @app.exception_handler(HTTPException)
 async def http_exception_handler(
@@ -61,28 +79,18 @@ async def health_check():
   "/endpoints",
   status_code=status.HTTP_201_CREATED,
 )
-async def create_endpoint(endpoint: EndpointCreate):
-  global next_endpoint_id
-
-  endpoint_data = {
-    "id": next_endpoint_id,
-    **endpoint.model_dump(),
-  }
-
-  endpoints[next_endpoint_id] = endpoint_data
-  next_endpoint_id += 1
-
-  return endpoint_data
+async def create_endpoint_route(endpoint: EndpointCreate):
+  return create_endpoint(endpoint.model_dump())
 
 #* List endpoints
 @app.get("/endpoints")
-async def list_endpoints():
-  return list(endpoints.values())
+async def list_endpoints_route():
+  return list_endpoints()
 
 #* Get an endpoint
 @app.get("/endpoints/{endpoint_id}")
-async def get_endpoint(endpoint_id: int):
-  endpoint = endpoints.get(endpoint_id)
+async def get_endpoint_route(endpoint_id: int):
+  endpoint = get_endpoint(endpoint_id)
 
   if endpoint is None:
     raise HTTPException(
@@ -97,11 +105,22 @@ async def get_endpoint(endpoint_id: int):
 
 #* Update an endpoint
 @app.patch("/endpoints/{endpoint_id}")
-async def update_endpoint(
+async def update_endpoint_route(
   endpoint_id: int,
   endpoint_update: EndpointUpdate,
 ):
-  endpoint = endpoints.get(endpoint_id)
+  updates = endpoint_update.model_dump(exclude_unset=True)
+
+  if not updates:
+    raise HTTPException(
+      status_code=400,
+      detail={
+        "code": "NO_FIELDS_TO_UPDATE",
+        "message": "No fields to update"
+      },
+    )
+
+  endpoint = update_endpoint(endpoint_id, updates)
 
   if endpoint is None:
     raise HTTPException(
@@ -112,20 +131,6 @@ async def update_endpoint(
       },
     )
   
-  updates = endpoint_update.model_dump(exclude_unset=True)
-
-  if not updates:
-    raise HTTPException(
-      status_code=400,
-      detail={
-        "code": "NO_FIELDS_TO_UPDATE",
-        "message": "No fields to update",
-      },
-    )
-  
-  for field, value in updates.items():
-    endpoint[field] = value
-
   return endpoint
 
 #* Delete an endpoint
@@ -133,24 +138,22 @@ async def update_endpoint(
   "/endpoints/{endpoint_id}",
   status_code=status.HTTP_204_NO_CONTENT,
 )
-async def delete_endpoint(endpoint_id: int):
-  endpoint = endpoints.get(endpoint_id)
+async def delete_endpoint_route(endpoint_id: int):
+  deleted = delete_endpoint(endpoint_id)
 
-  if endpoint is None:
+  if not deleted:
     raise HTTPException(
       status_code=404,
-      detail={ 
-        "code": "ENDPOINT_NOT_FOUND", 
+      detail={
+        "code":"ENDPOINT_NOT_FOUND",
         "message": "Endpoint not found",
       },
     )
-  
-  del endpoints[endpoint_id]
 
 #* Health Checker
 @app.post("/endpoints/{endpoint_id}/check")
 async def check_endpoint(endpoint_id: int):
-  endpoint = endpoints.get(endpoint_id)
+  endpoint = get_endpoint(endpoint_id)
 
   if endpoint is None:
     raise HTTPException(
