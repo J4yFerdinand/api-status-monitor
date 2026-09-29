@@ -1,10 +1,10 @@
 import asyncio
 
 from app.checker import check_url
+from app.config import POLL_INTERVAL
 from app.status import build_health_result
 from app.storage import list_endpoints
 
-POLL_INTERVAL = 5
 
 async def monitor():
   try:
