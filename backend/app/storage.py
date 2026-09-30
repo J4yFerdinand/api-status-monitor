@@ -31,6 +31,15 @@ def update_endpoint(endpoint_id: int, updates: dict):
 
   return endpoint
 
+def update_endpoint_health(endpoint_id: int, health: dict):
+  endpoint = endpoints.get(endpoint_id)
+
+  if endpoint is None:
+    return None
+  endpoint["health"] = health
+
+  return endpoint
+
 def delete_endpoint(endpoint_id: int):
   endpoint = endpoints.get(endpoint_id)
 

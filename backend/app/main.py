@@ -16,6 +16,7 @@ from app.storage import (
   get_endpoint,  # GET /id
   list_endpoints,  # GET
   update_endpoint,  # PATCH
+  update_endpoint_health,
 )
 
 
@@ -166,5 +167,10 @@ async def check_endpoint(endpoint_id: int):
 
   result = await check_url(str(endpoint["url"]))
   health_result = build_health_result(result)
+
+  update_endpoint_health(
+    endpoint_id,
+    health_result,
+  )
 
   return health_result
