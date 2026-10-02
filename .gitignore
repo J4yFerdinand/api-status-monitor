@@ -20,6 +20,9 @@ dist/
 .env.*
 !.env.example
 
+# Local reports
+reports.txt
+
 # IDE
 .vscode/
 .idea/
