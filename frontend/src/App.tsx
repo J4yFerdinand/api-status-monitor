@@ -33,6 +33,10 @@ function getStatusLabel(status: EndpointStatus['status']) {
   }
 }
 
+function getStatusClass(status: EndpointStatus['status']) {
+  return  `endpoint-status-${status}`
+}
+
 function getErrorLabel(error: string) {
   switch (error) {
     case 'timeout':
@@ -54,6 +58,7 @@ function App() {
   const [isLoading, setIsLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [statuses, setStatuses] = useState<Record<number, EndpointStatus>>({})
+  const [checkErrors, setCheckErrors] = useState<Record<number, string>>({})
   const [checkingEndpoint, setCheckingEndpoint] = useState<number[]>([])
 
   useEffect(() => {
@@ -76,6 +81,7 @@ function App() {
         }
 
         setError('Unable to load endpoints.')
+        setIsLoading(false)
         return
       }
 
@@ -103,6 +109,15 @@ function App() {
             `Failed to check endpoint ${endpoint.id}:`,
             error,
           )
+
+          if (!isActive) {
+            return
+          }
+
+          setCheckErrors((currentErrors) => ({
+            ...currentErrors,
+            [endpoint.id]: 'Unable to check endpoint.',
+          }))
         }
       }
     }
@@ -115,7 +130,18 @@ function App() {
   }, [])
 
   async function handlerManualCheck(endpointId: number) {
-    setCheckingEndpoint((current) => [...current, endpointId])
+    setCheckingEndpoint((current) => [
+      ...current,
+      endpointId,
+    ])
+
+    setCheckErrors((currentErrors) => {
+      const nextErrors = { ...currentErrors }
+
+      delete nextErrors[endpointId]
+
+      return nextErrors
+    })
 
     try {
       const status = await checkEndpoint(endpointId)
@@ -124,6 +150,17 @@ function App() {
         ...currentStatuses,
         [endpointId]: status,
       }))
+    } catch (error) {
+      console.error(
+        `Failed to check endpoint ${endpointId}:`,
+        error,
+      )
+
+      setCheckErrors((currentErrors) => ({
+        ...currentErrors,
+        [endpointId]: '⚠ Unable to check endpoint.',
+      }))
+
     } finally {
       setCheckingEndpoint((current) =>
         current.filter((id) => id !== endpointId),
@@ -149,6 +186,7 @@ function App() {
         <ul className="endpoint-list">
           {endpoints.map((endpoint) => {
             const status = statuses[endpoint.id]
+            const checkError = checkErrors[endpoint.id]
             const isChecking = checkingEndpoint.includes(endpoint.id)
 
             return (
@@ -158,12 +196,24 @@ function App() {
                     {endpoint.name}
                   </strong>
 
-                  <span className="endpoint-status">
+                  <span
+                    className={`endpoint-status ${
+                      isChecking
+                      ? 'endpoint-status-checking'
+                      : checkError
+                        ? 'endpoint-status-error'
+                        : status
+                          ? getStatusClass(status.status)
+                          : 'endpoint-status-checking'
+                    }`}
+                  >
                     {isChecking
                       ? '⏳ Checking...'
-                      : status
-                        ? getStatusLabel(status.status)
-                        : '⏳ Checking...'}
+                      : checkError
+                        ? '⚠ Unable to check'
+                        : status
+                          ? getStatusLabel(status.status)
+                          : '⏳ Checking...'}
                   </span>
                 </div>
 
@@ -171,12 +221,18 @@ function App() {
                   {endpoint.method} · {endpoint.url}
                 </div>
 
-                {!isChecking && status && (
+                {!isChecking && checkError && (
+                  <div className="endpoint-result endpoint-result-error">
+                    {checkError}
+                  </div>
+                )}
+
+                {!isChecking && !checkError && status && (
                   <div className="endpoint-result">
                     {status.latency} ms ·{' '}
                     {status.status_code !== null
-                    ? `HTTP ${status.status_code}`
-                    : getErrorLabel(status.error ?? 'Unknown error')}
+                      ? `HTTP ${status.status_code}`
+                      : getErrorLabel(status.error ?? 'Unknown error')}
                   </div>
                 )}
 
@@ -184,8 +240,8 @@ function App() {
                   type="button"
                   onClick={() => handlerManualCheck(endpoint.id)}
                   disabled={isChecking}
-                  >
-                    {isChecking ? 'Checking...' : 'Check'}
+                >
+                  {isChecking ? 'Checking...' : 'Check'}
                 </button>
               </li>
             )

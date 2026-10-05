@@ -43,6 +43,27 @@
 
 .endpoint-status {
   white-space: nowrap;
+  font-weight: 600;
+}
+
+.endpoint-status-operational {
+  color: #22c55e;
+}
+
+.endpoint-status-slow {
+  color: #eab308;
+}
+
+.endpoint-status-down {
+  color: #ef4444;
+}
+
+.endpoint-status-error {
+  color: #f59e0b;
+}
+
+.endpoint-status-checking {
+  color: #9ca3af;
 }
 
 .endpoint-details {
