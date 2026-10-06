@@ -79,3 +79,21 @@
 .dashboard-message {
   color: #9ca3af;
 }
+
+.empty-state {
+  padding: 32px;
+  border: 1px solid #2e323d;
+  border-radius: 8px;
+  background: #181b22;
+  text-align: center;
+}
+
+.empty-state h2 {
+  margin: 0;
+  font-size: 24px;
+}
+
+.empty-state p {
+  margin: 8px 0 0;
+  color: #9ca3af;
+}

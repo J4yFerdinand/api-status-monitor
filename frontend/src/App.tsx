@@ -179,7 +179,10 @@ function App() {
       )}
 
       {!isLoading && !error && endpoints.length === 0 && (
-        <p className="dashboard-message">No endpoints registered yet.</p>
+        <div className="empty-state">
+          <h2>No endpoints yet</h2>
+          <p>No endpoints have been registered yet.</p>
+        </div>
       )}
 
       {!isLoading && !error && endpoints.length > 0 && (
