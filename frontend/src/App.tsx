@@ -3,6 +3,8 @@ import type { Endpoint } from "./types/endpoints";
 import type { EndpointStatus } from "./types/health";
 import './App.css'
 
+class BackendHttpError extends Error {}
+
 async function checkEndpoint(endpointId: number) {
   const response = await fetch(
     `http://localhost:8000/endpoints/${endpointId}/check`,
@@ -12,7 +14,7 @@ async function checkEndpoint(endpointId: number) {
   )
 
   if (!response.ok) {
-    throw new Error('Failed to check endpoint');
+    throw new BackendHttpError('Failed to check endpoint')
   }
 
   const data: EndpointStatus = await response.json();
@@ -57,6 +59,7 @@ function App() {
   const [endpoints, setEndpoints] = useState<Endpoint[]>([])
   const [isLoading, setIsLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
+  const [isBackendUnavailable, setIsBackendUnavailable] = useState(false)
   const [statuses, setStatuses] = useState<Record<number, EndpointStatus>>({})
   const [checkErrors, setCheckErrors] = useState<Record<number, string>>({})
   const [checkingEndpoint, setCheckingEndpoint] = useState<number[]>([])
@@ -70,14 +73,23 @@ function App() {
       try {
         const response = await fetch('http://localhost:8000/endpoints')
 
-        if (!response.ok) {
-          throw new Error('Failed to fetch endpoints')
-        }
-
-        data = await response.json()
-      } catch {
         if (!isActive) {
           return
+        }
+
+        setIsBackendUnavailable(false)
+
+        if (!response.ok) {
+          throw new BackendHttpError('Failed to fetch endpoints')
+        }
+        data = await response.json()
+      } catch (error) {
+        if (!isActive) {
+          return
+        }
+
+        if (error instanceof TypeError) {
+          setIsBackendUnavailable(true)
         }
 
         setError('Unable to load endpoints.')
@@ -100,18 +112,33 @@ function App() {
             return
           }
 
+          setIsBackendUnavailable(false)
+
           setStatuses((currentStatuses) => ({
             ...currentStatuses,
             [endpoint.id]: status,
           }))
+
+          setCheckErrors((currentErrors) => {
+            const nextErrors = { ...currentErrors }
+
+            delete nextErrors[endpoint.id]
+
+            return nextErrors
+          })
         } catch (error) {
           console.error(
             `Failed to check endpoint ${endpoint.id}:`,
-            error,
+            error
           )
-
           if (!isActive) {
             return
+          }
+
+          if (error instanceof TypeError) {
+            setIsBackendUnavailable(true)
+          } else if (error instanceof BackendHttpError) {
+            setIsBackendUnavailable(false)
           }
 
           setCheckErrors((currentErrors) => ({
@@ -146,6 +173,8 @@ function App() {
     try {
       const status = await checkEndpoint(endpointId)
 
+      setIsBackendUnavailable(false)
+
       setStatuses((currentStatuses) => ({
         ...currentStatuses,
         [endpointId]: status,
@@ -155,15 +184,19 @@ function App() {
         `Failed to check endpoint ${endpointId}:`,
         error,
       )
+      if (error instanceof TypeError) {
+        setIsBackendUnavailable(true)
+      } else if (error instanceof BackendHttpError) {
+        setIsBackendUnavailable(false)
+      }
 
       setCheckErrors((currentErrors) => ({
         ...currentErrors,
-        [endpointId]: '⚠ Unable to check endpoint.',
+        [endpointId]: 'Unable to check endpoint.',
       }))
-
     } finally {
       setCheckingEndpoint((current) =>
-        current.filter((id) => id !== endpointId),
+        current.filter((id) => id !== endpointId)
       )
     }
   }
@@ -176,6 +209,16 @@ function App() {
 
       {!isLoading && error && (
         <p className="dashboard-message">{error}</p>
+      )}
+
+      {!isLoading && !error && isBackendUnavailable && (
+        <div className="backend-warning" role="alert">
+          <strong>Backend connection lost</strong>
+          <p>
+            Unable to connect to the monitoring server.
+            Displayed statuses may be outdated.
+          </p>
+        </div>
       )}
 
       {!isLoading && !error && endpoints.length === 0 && (
