@@ -1,51 +1,176 @@
-endpoints = {}
-next_endpoint_id = 1
+from datetime import datetime, timezone
+from pathlib import Path
 
-def create_endpoint(endpoint_data: dict):
-  global next_endpoint_id
+from app.database import get_connection, initialize_database
 
+
+def _serialize_endpoint(row) -> dict:
   endpoint = {
-    "id": next_endpoint_id,
-    **endpoint_data,
+    "id": row["id"],
+    "name": row["name"],
+    "url": row["url"],
+    "method": row["method"],
   }
 
-  endpoints[next_endpoint_id] = endpoint
-  next_endpoint_id += 1
+  if row["last_checked_at"] is not None:
+    endpoint["health"] = {
+      "status": row["last_status"],
+      "latency_ms": row["last_latency_ms"],
+      "status_code": row["last_status_code"],
+      "error": row["last_error"],
+      "last_checked_at": row["last_checked_at"],
+    }
 
   return endpoint
 
-def list_endpoints():
-  return list(endpoints.values())
+def create_endpoint(
+  endpoint_data: dict,
+  *,
+  database_path: str | Path | None = None
+):
+  initialize_database(database_path)
 
-def get_endpoint(endpoint_id: int):
-  return endpoints.get(endpoint_id)
+  with get_connection(database_path) as connection:
+    cursor = connection.execute(
+      """
+      INSERT INTO endpoints (name, url, method)
+      VALUES (?, ?, ?)
+      """,
+      (
+        endpoint_data["name"],
+        str(endpoint_data["url"]),
+        endpoint_data["method"],
+      ),
+    )
 
-def update_endpoint(endpoint_id: int, updates: dict):
-  endpoint = endpoints.get(endpoint_id)
+    row = connection.execute(
+      "SELECT * FROM endpoints WHERE id = ?",
+      (cursor.lastrowid,),
+    ).fetchone()
 
-  if endpoint is None:
+  return _serialize_endpoint(row)
+
+def list_endpoints(
+  *,
+  database_path: str | Path | None = None,
+):
+  initialize_database(database_path)
+
+  with get_connection(database_path) as connection:
+    rows = connection.execute(
+      "SELECT * FROM endpoints ORDER BY id"
+    ).fetchall()
+
+  return [_serialize_endpoint(row) for row in rows]
+
+def get_endpoint(
+  endpoint_id: int,
+  *,
+  database_path: str | Path | None = None
+):
+  initialize_database(database_path)
+
+  with get_connection(database_path) as connection:
+    row = connection.execute(
+      "SELECT * FROM endpoints WHERE id = ?",
+      (endpoint_id,),
+    ).fetchone()
+
+  if row is None:
     return None
+  return _serialize_endpoint(row)
+
+def update_endpoint(
+  endpoint_id: int,
+  updates: dict,
+  *,
+  database_path: str | Path | None = None,
+):
+  initialize_database(database_path)
+
+  allowed_fields = {"name", "url", "method"}
+  values = {
+    field: str(value) if field == "url" else value
+    for field, value in updates.items()
+    if field in allowed_fields
+  }
+
+  if not values:
+    return get_endpoint(
+      endpoint_id,
+      database_path=database_path,
+    )
   
-  for field, value in updates.items():
-    endpoint[field] = value
+  assignments = ", ".join(
+    f"{field} = ?" for field in values
+  )
 
-  return endpoint
+  with get_connection(database_path) as connection:
+    cursor = connection.execute(
+      f"UPDATE endpoints SET {assignments} WHERE id = ?",
+      (*values.values(), endpoint_id),
+    )
 
-def update_endpoint_health(endpoint_id: int, health: dict):
-  endpoint = endpoints.get(endpoint_id)
+    if cursor.rowcount == 0:
+      return None
+    row = connection.execute(
+      "SELECT * FROM endpoints WHERE id = ?",
+      (endpoint_id,),
+    ).fetchone()
 
-  if endpoint is None:
-    return None
-  endpoint["health"] = health
+  return _serialize_endpoint(row)
 
-  return endpoint
+def update_endpoint_health(
+  endpoint_id: int,
+  health: dict,
+  *,
+  database_path: str | Path | None = None,
+):
+  initialize_database(database_path)
 
-def delete_endpoint(endpoint_id: int):
-  endpoint = endpoints.get(endpoint_id)
+  checked_at = datetime.now(timezone.utc).isoformat()  # noqa: UP017
 
-  if endpoint is None:
-    return False
-  
-  del endpoints[endpoint_id]
+  with get_connection(database_path) as connection:
+    cursor = connection.execute(
+      """
+      UPDATE endpoints
+      SET last_status = ?,
+          last_latency_ms = ?,
+          last_status_code = ?,
+          last_error = ?,
+          last_checked_at = ?
+      WHERE id = ?
+      """,
+      (
+        health["status"],
+        health["latency_ms"],
+        health.get("status_code"),
+        health.get("error"),
+        checked_at,
+        endpoint_id,
+      ),
+    )
 
-  return True
+    if cursor.rowcount == 0:
+      return None
+    row = connection.execute(
+      "SELECT * FROM endpoints WHERE id = ?",
+      (endpoint_id,),
+    ).fetchone()
+
+  return _serialize_endpoint(row)
+
+def delete_endpoint(
+  endpoint_id: int,
+  *,
+  database_path: str | Path | None = None,
+):
+  initialize_database(database_path)
+
+  with get_connection(database_path) as connection:
+    cursor = connection.execute(
+      "DELETE FROM endpoints WHERE id = ?",
+      (endpoint_id,),
+    )
+
+  return cursor.rowcount > 0

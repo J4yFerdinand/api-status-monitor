@@ -30,3 +30,6 @@ reports.txt
 # OS
 .DS_Store
 Thumbs.db
+
+# Local database
+backend/data/

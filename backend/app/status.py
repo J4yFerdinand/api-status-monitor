@@ -32,7 +32,7 @@ def build_health_result(result: dict) -> dict:
 
   health_result = {
     "status": status,
-    "latency": round(response_time * 1000),
+    "latency_ms": round(response_time * 1000),
     "status_code": status_code,
   }
 
