@@ -3,7 +3,11 @@ import asyncio
 from app.checker import check_url
 from app.config import POLL_INTERVAL
 from app.status import build_health_result
-from app.storage import list_endpoints, update_endpoint_health
+from app.storage import (
+  list_endpoints,
+  record_health_check,
+  update_endpoint_health,
+)
 
 
 async def monitor():
@@ -16,6 +20,11 @@ async def monitor():
         health_result = build_health_result(result)
 
         update_endpoint_health(
+          endpoint["id"],
+          health_result,
+        )
+
+        record_health_check(
           endpoint["id"],
           health_result,
         )

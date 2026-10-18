@@ -2,7 +2,7 @@ import asyncio
 from contextlib import asynccontextmanager
 from typing import Literal
 
-from fastapi import FastAPI, HTTPException, Request, status
+from fastapi import FastAPI, HTTPException, Query, Request, status
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, HttpUrl
@@ -15,6 +15,8 @@ from app.storage import (
   delete_endpoint,  # DELETE
   get_endpoint,  # GET /id
   list_endpoints,  # GET
+  list_health_checks,
+  record_health_check,
   update_endpoint,  # PATCH
   update_endpoint_health,
 )
@@ -104,6 +106,27 @@ async def get_endpoint_route(endpoint_id: int):
   
   return endpoint
 
+#* Get endpoint health history
+@app.get("/endpoints/{endpoint_id}/history")
+async def get_endpoint_history_route(
+  endpoint_id: int,
+  limit: int = Query(default=100, ge=1, le=500),
+):
+  endpoint = get_endpoint(endpoint_id)
+
+  if endpoint is None:
+    raise HTTPException(
+      status_code=404,
+      detail={
+        "code": "ENDPOINT_NOT_FOUND",
+        "message": "Endpoint not found",
+      },
+    )
+  return list_health_checks(
+    endpoint_id,
+    limit=limit,
+  )
+
 #* Update an endpoint
 @app.patch("/endpoints/{endpoint_id}")
 async def update_endpoint_route(
@@ -169,6 +192,11 @@ async def check_endpoint(endpoint_id: int):
   health_result = build_health_result(result)
 
   update_endpoint_health(
+    endpoint_id,
+    health_result,
+  )
+
+  record_health_check(
     endpoint_id,
     health_result,
   )

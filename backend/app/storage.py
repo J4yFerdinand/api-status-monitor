@@ -160,6 +160,82 @@ def update_endpoint_health(
 
   return _serialize_endpoint(row)
 
+def record_health_check(
+  endpoint_id: int,
+  health: dict,
+  *,
+  database_path: str | Path | None = None,
+) -> dict | None:
+  initialize_database(database_path)
+
+  checked_at = datetime.now(timezone.utc).isoformat()  # noqa: UP017
+
+  with get_connection(database_path) as connection:
+    endpoint = connection.execute(
+      """
+      SELECT name, url
+      FROM endpoints
+      WHERE id = ?
+      """,
+      (endpoint_id,),
+    ).fetchone()
+
+    if endpoint is None:
+      return None
+    cursor = connection.execute(
+      """
+      INSERT INTO health_checks (
+        endpoint_id,
+        endpoint_name,
+        endpoint_url,
+        status,
+        latency_ms,
+        status_code,
+        error,
+        checked_at
+      )
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+      """,
+      (
+        endpoint_id,
+        endpoint["name"],
+        endpoint["url"],
+        health["status"],
+        health["latency_ms"],
+        health.get("status_code"),
+        health.get("error"),
+        checked_at,
+      )
+    )
+
+    row = connection.execute(
+      "SELECT * FROM health_checks WHERE id = ?",
+      (cursor.lastrowid,),
+    ).fetchone()
+    return dict(row)
+  #* List Health Checks
+def list_health_checks(
+  endpoint_id: int,
+  *,
+  limit: int = 100,
+  database_path: str | Path | None = None,
+) -> list[dict]:
+  initialize_database(database_path)
+
+  with get_connection(database_path) as connection:
+    rows = connection.execute(
+      """
+      SELECT *
+      FROM health_checks
+      WHERE endpoint_id = ?
+      ORDER BY checked_at ASC, id ASC
+      LIMIT ?
+      """,
+      (endpoint_id, limit),
+    ).fetchall()
+
+  return [dict(row) for row in rows]
+
 def delete_endpoint(
   endpoint_id: int,
   *,
