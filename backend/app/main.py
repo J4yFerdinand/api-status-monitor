@@ -1,4 +1,4 @@
-import asyncio
+import asyncio  # noqa: I001
 from contextlib import asynccontextmanager
 from typing import Literal
 
@@ -11,14 +11,15 @@ from app.checker import check_url
 from app.monitor import monitor
 from app.status import build_health_result
 from app.storage import (
-  create_endpoint,  # POST
-  delete_endpoint,  # DELETE
-  get_endpoint,  # GET /id
-  list_endpoints,  # GET
-  list_health_checks,
-  record_health_check,
-  update_endpoint,  # PATCH
-  update_endpoint_health,
+  create_endpoint,  # POST /endpoints
+  delete_endpoint,  # DELETE /endpoints/{endpoint_id}
+  get_endpoint,  # GET /endpoints/{endpoint_id}
+  get_endpoint_uptime, # GET /endpoints/{endpoint_id}/uptime
+  list_endpoints,  # GET /endpoints/{endpoint_id}
+  list_health_checks, # GET /endpoints/{endpoint_id}/history
+  record_health_check, # POST /endpoints/{endpoint_id}/check
+  update_endpoint,  # PATCH /endpoints/{endpoint_id}
+  update_endpoint_health, # POST /endpoints/{endpoint_id}/check
 )
 
 
@@ -126,6 +127,21 @@ async def get_endpoint_history_route(
     endpoint_id,
     limit=limit,
   )
+
+#* Get endpoint uptime metrics
+@app.get("/endpoints/{endpoint_id}/uptime")
+async def get_endpoint_uptime_route(endpoint_id: int):
+  uptime = get_endpoint_uptime(endpoint_id)
+
+  if uptime is None:
+    raise HTTPException(
+      status_code=404,
+      detail={
+        "code": "ENDPOINT_NOT_FOUND",
+        "message": "Endpoint not found",
+      },
+    )
+  return uptime
 
 #* Update an endpoint
 @app.patch("/endpoints/{endpoint_id}")

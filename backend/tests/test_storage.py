@@ -3,6 +3,7 @@ from app.storage import(
   create_endpoint,
   delete_endpoint,
   get_endpoint,
+  get_endpoint_uptime,
   list_endpoints,
   list_health_checks,
   record_health_check,
@@ -292,3 +293,175 @@ def test_list_health_checks_orders_records_and_applies_limit(
     "2026-10-16T12:01:00+00:00",
     "2026-10-16T12:02:00+00:00",
   ]
+
+def test_get_endpoint_uptime_calculates_successful_checks(tmp_path):
+  database_path = tmp_path / "uptime_test.db"
+
+  endpoint = create_endpoint(
+    {
+      "name": "Uptime API",
+      "url": "https://example.com",
+      "method": "GET",
+    },
+    database_path=database_path
+  )
+
+  statuses = [
+    "operational",
+    "operational",
+    "slow",
+    "down",
+    "unknown",
+  ]
+
+  for status in statuses:
+    record_health_check(
+      endpoint["id"],
+      {
+        "status": status,
+        "latency_ms": 100,
+        "status_code": 200 if status in {"operational", "slow"} else None,
+        "error": None,
+      },
+      database_path=database_path,
+    )
+
+  uptime = get_endpoint_uptime(
+    endpoint["id"],
+    database_path=database_path,
+  )
+
+  assert uptime == {
+    "endpoint_id": endpoint["id"],
+    "successful_checks": 3,
+    "failed_checks": 1,
+    "unknown_checks": 1,
+    "total_checks": 5,
+    "classified_checks": 4,
+    "uptime_percentage": 75.0,
+  }
+
+def test_get_endpoint_uptime_returns_zero_without_history(tmp_path):
+  database_path = tmp_path / "empty_uptime.db"
+
+  endpoint = create_endpoint(
+    {
+      "name": "Empty API",
+      "url": "https://example.com",
+      "method": "GET",
+    },
+    database_path=database_path
+  )
+
+  uptime = get_endpoint_uptime(
+    endpoint["id"],
+    database_path=database_path,
+  )
+
+  assert uptime == {
+    "endpoint_id": endpoint["id"],
+    "successful_checks": 0,
+    "failed_checks": 0,
+    "unknown_checks": 0,
+    "total_checks": 0,
+    "classified_checks": 0,
+    "uptime_percentage": 0.0,
+  }
+
+def test_get_endpoint_uptime_excludes_unknown_checks(tmp_path):
+  database_path = tmp_path / "unknown_uptime.db"
+
+  endpoint = create_endpoint(
+    {
+      "name": "Unknown API",
+      "url": "https://example.com",
+      "method": "GET",
+    },
+    database_path=database_path
+  )
+
+  for _  in range(3):
+    record_health_check(
+      endpoint["id"],
+      {
+        "status": "unknown",
+        "latency_ms": 0,
+        "status_code": None,
+        "error": "Unable to determine status",
+      },
+      database_path=database_path,
+    )
+
+  uptime = get_endpoint_uptime(
+    endpoint["id"],
+    database_path=database_path,
+  )
+
+  assert uptime is not None
+  assert uptime["unknown_checks"] == 3
+  assert uptime["total_checks"] == 3
+  assert uptime["classified_checks"] == 0
+  assert uptime["uptime_percentage"] == 0.0
+
+def test_get_endpoint_uptime_returns_none_for_missing_endpoint(tmp_path):
+  database_path = tmp_path / "missing_uptime.db"
+
+  uptime = get_endpoint_uptime(
+    999,
+    database_path=database_path
+  )
+
+  assert uptime is None
+
+def test_get_endpoint_uptime_does_not_mix_endpoints(tmp_path):
+  database_path = tmp_path / "separate_uptime.db"
+
+  first_endpoint = create_endpoint(
+    {
+      "name": "First API",
+      "url": "https://first.example.com",
+      "method": "GET",
+    },
+    database_path=database_path,
+  )
+
+  second_endpoint = create_endpoint(
+    {
+      "name": "First API",
+      "url": "https://second.example.com",
+      "method": "GET",
+    },
+    database_path=database_path,
+  )
+
+  record_health_check(
+    first_endpoint["id"],
+    {
+      "status": "operational",
+      "latency_ms": 100,
+      "status_code": 200,
+      "error": None,
+    },
+    database_path=database_path,
+  )
+
+  record_health_check(
+    second_endpoint["id"],
+    {
+      "status": "down",
+      "latency_ms": 0,
+      "status_code": None,
+      "error": "Connection failed",
+    },
+    database_path=database_path,
+  )
+
+  uptime = get_endpoint_uptime(
+    first_endpoint["id"],
+    database_path=database_path,
+  )
+
+  assert uptime is not None
+  assert uptime["successful_checks"] == 1
+  assert uptime["failed_checks"] == 0
+  assert uptime["uptime_percentage"] == 100.0

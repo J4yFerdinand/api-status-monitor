@@ -90,3 +90,66 @@ def test_get_endpoint_history_rejects_invalid_limit(monkeypatch):
   response = client.get("/endpoints/1/history?limit=0")
 
   assert response.status_code == 422
+
+def test_get_endpoint_uptime_returns_metrics(monkeypatch):
+  uptime = {
+    "endpoint_id": 1,
+    "successful_checks": 3,
+    "failed_checks": 1,
+    "unknown_checks": 1,
+    "total_checks": 5,
+    "classified_checks": 4,
+    "uptime_percentage": 75.0,
+  }
+
+  monkeypatch.setattr(
+    main_module,
+    "get_endpoint_uptime",
+    lambda endpoint_id: uptime if endpoint_id == 1 else None,
+  )
+
+  response = client.get("/endpoints/1/uptime")
+
+  assert response.status_code == 200
+  assert response.json() == uptime
+
+def test_get_endpoint_uptime_returns_zero_without_history(monkeypatch):
+  uptime = {
+    "endpoint_id": 1,
+    "successful_checks": 0,
+    "failed_checks": 0,
+    "unknown_checks": 0,
+    "total_checks": 0,
+    "classified_checks": 0,
+    "uptime_percentage": 0.0,
+  }
+
+  monkeypatch.setattr(
+    main_module,
+    "get_endpoint_uptime",
+    lambda endpoint_id: uptime if endpoint_id == 1 else None,
+  )
+
+  response = client.get("/endpoints/1/uptime")
+
+  assert response.status_code == 200
+  assert response.json() == uptime
+
+def test_get_endpoint_uptime_returns_404_for_missing_endpoint(
+  monkeypatch,
+):
+  monkeypatch.setattr(
+    main_module,
+    "get_endpoint_uptime",
+    lambda endpoint_id: None,
+  )
+
+  response = client.get("/endpoints/999/uptime")
+
+  assert response.status_code == 404
+  assert response.json() == {
+    "error": {
+      "code": "ENDPOINT_NOT_FOUND",
+      "message": "Endpoint not found",
+    },
+  }

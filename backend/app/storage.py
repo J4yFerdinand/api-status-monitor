@@ -236,6 +236,71 @@ def list_health_checks(
 
   return [dict(row) for row in rows]
 
+def get_endpoint_uptime(
+  endpoint_id: int,
+  *,
+  database_path: str | Path | None = None
+) -> dict | None:
+  initialize_database(database_path)
+
+  with get_connection(database_path) as connection:
+    endpoint = connection.execute(
+      "SELECT id FROM endpoints WHERE id = ?",
+      (endpoint_id,),
+    ).fetchone()
+
+    if endpoint is None:
+      return None
+    row = connection.execute(
+      """
+      SELECT
+        COUNT(*) AS total_checks,
+        SUM(
+          CASE
+            WHEN status IN ('operational', 'slow') THEN 1
+            ELSE 0
+          END
+        ) AS successful_checks,
+        SUM(
+          CASE
+            WHEN status = 'down' THEN 1
+            ELSE 0
+          END
+        ) AS failed_checks,
+        SUM(
+          CASE
+            WHEN status = 'unknown' THEN 1
+            ELSE 0
+          END
+        ) AS unknown_checks
+      FROM health_checks
+      WHERE endpoint_id = ?
+      """,
+      (endpoint_id,),
+    ).fetchone()
+
+  total_checks = row["total_checks"]
+  successful_checks = row["successful_checks"] or 0
+  failed_checks = row["failed_checks"] or 0
+  unknown_checks = row["unknown_checks"] or 0
+  classified_checks = successful_checks + failed_checks
+
+  uptime_percentage = (
+    successful_checks / classified_checks * 100
+    if classified_checks > 0
+    else 0.0
+  )
+
+  return {
+    "endpoint_id": endpoint_id,
+    "successful_checks": successful_checks,
+    "failed_checks": failed_checks,
+    "unknown_checks": unknown_checks,
+    "total_checks": total_checks,
+    "classified_checks": classified_checks,
+    "uptime_percentage": round(uptime_percentage, 2)
+  }
+
 def delete_endpoint(
   endpoint_id: int,
   *,
