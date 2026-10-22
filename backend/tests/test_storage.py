@@ -3,6 +3,7 @@ from app.storage import(
   create_endpoint,
   delete_endpoint,
   get_endpoint,
+  get_endpoint_response_times,
   get_endpoint_uptime,
   list_endpoints,
   list_health_checks,
@@ -465,3 +466,158 @@ def test_get_endpoint_uptime_does_not_mix_endpoints(tmp_path):
   assert uptime["successful_checks"] == 1
   assert uptime["failed_checks"] == 0
   assert uptime["uptime_percentage"] == 100.0
+
+def test_get_endpoint_response_times_calculates_metrics_and_series(
+  tmp_path,
+):
+  database_path = tmp_path / "response_times.db"
+
+  endpoint = create_endpoint(
+    {
+      "name": "Metrics API",
+      "url": "https://example.com",
+      "method": "GET",
+    },
+    database_path=database_path,
+  )
+
+  checks = [
+    ("operational", 100, "2026-10-16T12:00:00+00:00"),
+    ("unknown", 999, "2026-10-16T12:01:00+00:00"),
+    ("slow", 200, "2026-10-16T12:02:00+00:00"),
+    ("down", 300, "2026-10-16T12:03:00+00:00"),
+  ]
+
+  with get_connection(database_path) as connection:
+    for status, latency_ms, checked_at in checks:
+      connection.execute(
+        """
+        INSERT INTO health_checks (
+          endpoint_id,
+          endpoint_name,
+          endpoint_url,
+          status,
+          latency_ms,
+          status_code,
+          error,
+          checked_at
+        )
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+        """,
+        (
+          endpoint["id"],
+          endpoint["name"],
+          endpoint["url"],
+          status,
+          latency_ms,
+          200 if status in {"operational", "slow"} else None,
+          None,
+          checked_at,
+        ),
+      )
+
+  result = get_endpoint_response_times(
+    endpoint["id"],
+    database_path=database_path,
+  )
+
+  assert result == {
+    "endpoint_id": endpoint["id"],
+    "average_latency_ms": 200.0,
+    "min_latency_ms": 100,
+    "max_latency_ms": 300,
+    "count": 3,
+    "series": [
+      {
+        "checked_at": "2026-10-16T12:00:00+00:00",
+        "latency_ms": 100,
+      },
+      {
+        "checked_at": "2026-10-16T12:02:00+00:00",
+        "latency_ms": 200,
+      },
+      {
+        "checked_at": "2026-10-16T12:03:00+00:00",
+        "latency_ms": 300,
+      },
+    ],
+  }
+
+def test_get_endpoint_response_times_returns_empty_metrics(
+  tmp_path,
+):
+  database_path = tmp_path / "empty_response_times.db"
+
+  endpoint = create_endpoint(
+    {
+      "name": "Empty API",
+      "url": "https://example.com",
+      "method": "GET",
+    },
+    database_path=database_path,
+  )
+
+  result = get_endpoint_response_times(
+    endpoint["id"],
+    database_path=database_path,
+  )
+
+  assert result == {
+    "endpoint_id": endpoint["id"],
+    "average_latency_ms": None,
+    "min_latency_ms": None,
+    "max_latency_ms": None,
+    "count": 0,
+    "series": [],
+  }
+
+def test_get_endpoint_response_times_returns_empty_metrics_when_all_checks_are_unknown(
+  tmp_path,
+):
+  database_path = tmp_path / "unknown_response_time.db"
+
+  endpoint = create_endpoint(
+    {
+      "name": "Unknown API",
+      "url": "https://example.com",
+      "method": "GET",
+    },
+    database_path=database_path,
+  )
+
+  record_health_check(
+    endpoint["id"],
+    {
+      "status": "unknown",
+      "latency_ms": 0,
+      "status_code": None,
+      "error": "Unable to determine status",
+    },
+    database_path=database_path,
+  )
+
+  result = get_endpoint_response_times(
+    endpoint["id"],
+    database_path=database_path,
+  )
+
+  assert result == {
+    "endpoint_id": endpoint["id"],
+    "average_latency_ms": None,
+    "min_latency_ms": None,
+    "max_latency_ms": None,
+    "count": 0,
+    "series": [],
+  }
+
+def test_get_endpoint_response_times_returns_none_for_missing_endpoint(
+  tmp_path,
+):
+  database_path = tmp_path / "missing_response_times.db"
+
+  result = get_endpoint_response_times(
+    999,
+    database_path=database_path,
+  )
+
+  assert result is None

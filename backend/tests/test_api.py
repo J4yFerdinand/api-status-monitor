@@ -153,3 +153,77 @@ def test_get_endpoint_uptime_returns_404_for_missing_endpoint(
       "message": "Endpoint not found",
     },
   }
+
+def test_get_endpoint_response_times_returns_metrics(monkeypatch):
+  response_times = {
+    "endpoint_id": 1,
+    "average_latency_ms": 150.0,
+    "min_latency_ms": 100,
+    "max_latency_ms": 200,
+    "count": 2,
+    "series": [
+      {
+        "checked_at": "2026-10-16T12:00:00+00:00",
+        "latency_ms": 100,
+      },
+      {
+        "checked_at": "2026-10-16T12:01:00+00:00",
+        "latency_ms": 200,
+      },
+    ],
+  }
+
+  monkeypatch.setattr(
+    main_module,
+    "get_endpoint_response_times",
+    lambda endpoint_id: (
+      response_times if endpoint_id == 1 else None
+    ),
+  )
+
+  response = client.get("/endpoints/1/response-times")
+
+  assert response.status_code == 200
+  assert response.json() == response_times
+
+def test_get_endpoint_response_times_returns_empty_metrics(
+  monkeypatch,
+):
+  response_times = {
+    "endpoint_id": 1,
+    "average_latency_ms": None,
+    "min_latency_ms": None,
+    "max_latency_ms": None,
+    "count": 0,
+    "series": [],
+  }
+
+  monkeypatch.setattr(
+    main_module,
+    "get_endpoint_response_times",
+    lambda endpoint_id: response_times,
+  )
+
+  response = client.get("/endpoints/1/response-times")
+
+  assert response.status_code == 200
+  assert response.json() == response_times
+
+def test_get_endpoint_response_times_returns_404_for_missing_endpoint(
+  monkeypatch,
+):
+  monkeypatch.setattr(
+    main_module,
+    "get_endpoint_response_times",
+    lambda endpoint_id: None,
+  )
+
+  response = client.get("/endpoints/999/response-times")
+
+  assert response.status_code == 404
+  assert response.json() == {
+    "error": {
+      "code": "ENDPOINT_NOT_FOUND",
+      "message": "Endpoint not found",
+    },
+  }

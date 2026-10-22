@@ -14,6 +14,7 @@ from app.storage import (
   create_endpoint,  # POST /endpoints
   delete_endpoint,  # DELETE /endpoints/{endpoint_id}
   get_endpoint,  # GET /endpoints/{endpoint_id}
+  get_endpoint_response_times,  # GET /endpoints/{endpoint_id}/response-times
   get_endpoint_uptime, # GET /endpoints/{endpoint_id}/uptime
   list_endpoints,  # GET /endpoints/{endpoint_id}
   list_health_checks, # GET /endpoints/{endpoint_id}/history
@@ -142,6 +143,21 @@ async def get_endpoint_uptime_route(endpoint_id: int):
       },
     )
   return uptime
+
+#* Get endpoint response-time metrics
+@app.get("/endpoints/{endpoint_id}/response-times")
+async def get_endpoint_response_times_route(endpoint_id: int):
+  response_times = get_endpoint_response_times(endpoint_id)
+
+  if response_times is None:
+    raise HTTPException(
+      status_code=404,
+      detail={
+        "code": "ENDPOINT_NOT_FOUND",
+        "message": "Endpoint not found",
+      },
+    )
+  return response_times
 
 #* Update an endpoint
 @app.patch("/endpoints/{endpoint_id}")

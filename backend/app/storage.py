@@ -301,6 +301,68 @@ def get_endpoint_uptime(
     "uptime_percentage": round(uptime_percentage, 2)
   }
 
+def get_endpoint_response_times(
+  endpoint_id: int,
+  *,
+  database_path: str | Path | None = None,
+) -> dict | None:
+  initialize_database(database_path)
+
+  with get_connection(database_path) as connection:
+    endpoint = connection.execute(
+      "SELECT id FROM endpoints WHERE id = ?",
+      (endpoint_id,),
+    ).fetchone()
+
+    if endpoint is None:
+      return None
+
+    metrics = connection.execute(
+      """
+      SELECT
+        COUNT(*) AS count,
+        AVG(latency_ms) AS average_latency_ms,
+        MIN(latency_ms) AS min_latency_ms,
+        MAX(latency_ms) AS max_latency_ms
+      FROM health_checks
+      WHERE endpoint_id = ?
+        AND status != 'unknown'
+      """,
+      (endpoint_id,),
+    ).fetchone()
+
+    rows = connection.execute(
+      """
+      SELECT checked_at, latency_ms
+      FROM health_checks
+      WHERE endpoint_id = ?
+        AND status != 'unknown'
+      ORDER BY checked_at ASC, id ASC
+      """,
+      (endpoint_id,),
+    ).fetchall()
+
+  count = metrics["count"]
+
+  return {
+    "endpoint_id": endpoint_id,
+    "average_latency_ms": (
+      round(metrics["average_latency_ms"], 2)
+      if count > 0
+      else None
+    ),
+    "min_latency_ms": metrics["min_latency_ms"],
+    "max_latency_ms": metrics["max_latency_ms"],
+    "count": count,
+    "series": [
+      {
+        "checked_at": row["checked_at"],
+        "latency_ms": row["latency_ms"],
+      }
+      for row in rows
+    ],
+  }
+
 def delete_endpoint(
   endpoint_id: int,
   *,
