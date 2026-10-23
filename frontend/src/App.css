@@ -69,6 +69,7 @@
 .endpoint-details {
   margin-top: 6px;
   color: #9ca3af;
+  overflow-wrap: anywhere;
 }
 
 .endpoint-result {
@@ -78,6 +79,86 @@
 
 .endpoint-result-error {
   color: #f59e0b;
+}
+
+.endpoint-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 14px;
+}
+
+.endpoint-actions button,
+.history-error button {
+  padding: 8px 12px;
+  border: 1px solid #3b4250;
+  border-radius: 6px;
+  background: #252a35;
+  color: #e5e7eb;
+  font: inherit;
+  cursor: pointer;
+}
+
+.endpoint-actions button:hover,
+.history-error button:hover {
+  background: #303746;
+}
+
+.endpoint-actions button:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.endpoint-actions button:focus-visible,
+.history-error button:focus-visible {
+  outline: 2px solid #93c5fd;
+  outline-offset: 2px;
+}
+
+.response-times-panel {
+  margin-top: 16px;
+  padding-top: 16px;
+  border-top: 1px solid #2e323d;
+}
+
+.response-times-panel h2 {
+  margin: 0 0 14px;
+  font-size: 18px;
+}
+
+.response-times-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.response-time-metric {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+  padding: 14px;
+  border: 1px solid #2e323d;
+  border-radius: 8px;
+  background: #111318;
+}
+
+.response-time-metric span {
+  color: #9ca3af;
+  font-size: 14px;
+}
+
+.response-time-metric strong {
+  font-size: 20px;
+  overflow-wrap: anywhere;
+}
+
+.history-error {
+  color: #fca5a5;
+}
+
+.history-error p {
+  margin: 0 0 10px;
 }
 
 .dashboard-message {
@@ -119,4 +200,24 @@
 .empty-state p {
   margin: 8px 0 0;
   color: #9ca3af;
+}
+
+@media (max-width: 480px) {
+  .dashboard {
+    padding: 32px 16px;
+  }
+
+  .dashboard h1 {
+    font-size: 32px;
+  }
+
+  .endpoint-header {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .response-times-grid {
+    grid-template-columns: 1fr;
+  }
 }
