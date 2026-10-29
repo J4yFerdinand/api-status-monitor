@@ -1,14 +1,20 @@
-import sqlite3  # noqa: I001
-
+import os
+import sqlite3
 from contextlib import contextmanager
 from pathlib import Path
 from typing import Iterator  # noqa: UP035
 
-
-DATABASE_PATH = (
+DEFAULT_DATABASE_PATH = (
   Path(__file__).resolve().parent.parent
   / "data"
   / "api_status_monitor.db"
+)
+
+DATABASE_PATH = Path(
+  os.environ.get(
+    "API_STATUS_MONITOR_DB_PATH",
+    str(DEFAULT_DATABASE_PATH),
+  )
 )
 
 @contextmanager

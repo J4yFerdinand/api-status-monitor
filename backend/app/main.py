@@ -1,4 +1,5 @@
-import asyncio  # noqa: I001
+import asyncio
+import os
 from contextlib import asynccontextmanager
 from typing import Literal
 
@@ -15,12 +16,12 @@ from app.storage import (
   delete_endpoint,  # DELETE /endpoints/{endpoint_id}
   get_endpoint,  # GET /endpoints/{endpoint_id}
   get_endpoint_response_times,  # GET /endpoints/{endpoint_id}/response-times
-  get_endpoint_uptime, # GET /endpoints/{endpoint_id}/uptime
+  get_endpoint_uptime,  # GET /endpoints/{endpoint_id}/uptime
   list_endpoints,  # GET /endpoints/{endpoint_id}
-  list_health_checks, # GET /endpoints/{endpoint_id}/history
-  record_health_check, # POST /endpoints/{endpoint_id}/check
+  list_health_checks,  # GET /endpoints/{endpoint_id}/history
+  record_health_check,  # POST /endpoints/{endpoint_id}/check
   update_endpoint,  # PATCH /endpoints/{endpoint_id}
-  update_endpoint_health, # POST /endpoints/{endpoint_id}/check
+  update_endpoint_health,  # POST /endpoints/{endpoint_id}/check
 )
 
 
@@ -36,13 +37,28 @@ class EndpointUpdate(BaseModel):
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-  monitor_task = asyncio.create_task(
-    monitor()
+  disable_monitor = (
+    os.environ.get(
+      "API_STATUS_MONITOR_DISABLE_MONITOR",
+      "false",
+    ).lower() == "true"
   )
 
-  yield
+  monitor_task = None
 
-  monitor_task.cancel()
+  if not disable_monitor:
+    monitor_task = asyncio.create_task(monitor())
+
+  try:
+    yield
+  finally:
+    if monitor_task is not None:
+      monitor_task.cancel()
+
+      try:
+        await monitor_task
+      except asyncio.CancelledError:
+        pass
 
 app = FastAPI(lifespan=lifespan)
 

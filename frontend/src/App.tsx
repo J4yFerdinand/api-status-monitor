@@ -4,6 +4,8 @@ import type { EndpointStatus } from './types/health';
 import type { EndpointResponseTimes } from './types/responseTimes';
 import './App.css';
 
+const API_URL = import.meta.env.VITE_API_URL;
+
 class BackendHttpError extends Error {}
 
 type ApiHealthResult = Omit<EndpointStatus, 'latency'> & {
@@ -12,7 +14,7 @@ type ApiHealthResult = Omit<EndpointStatus, 'latency'> & {
 
 async function checkEndpoint(endpointId: number): Promise<EndpointStatus> {
   const response = await fetch(
-    `http://localhost:8000/endpoints/${endpointId}/check`,
+    `${API_URL}/endpoints/${endpointId}/check`,
     { method: 'POST' },
   );
 
@@ -32,7 +34,7 @@ async function checkEndpoint(endpointId: number): Promise<EndpointStatus> {
 
 async function fetchResponseTimes(endpointId: number): Promise<EndpointResponseTimes> {
   const response = await fetch(
-    `http://localhost:8000/endpoints/${endpointId}/response-times`,
+    `${API_URL}/endpoints/${endpointId}/response-times`,
   );
 
   if (!response.ok) {
@@ -103,7 +105,7 @@ function App () {
 
     async function loadEndpoints() {
       try {
-        const response = await fetch('http://localhost:8000/endpoints')
+        const response = await fetch(`${API_URL}/endpoints`)
 
         if (!response.ok) {
           throw new BackendHttpError('Failed to load endpoints')
