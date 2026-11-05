@@ -9,6 +9,10 @@ __pycache__/
 .coverage
 htmlcov/
 
+# Playwright
+test-results/
+playwright-report/
+
 # Ruff
 .ruff_cache/
 
