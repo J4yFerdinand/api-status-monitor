@@ -1,0 +1,22 @@
+# Node
+node_modules/
+dist/
+
+# Testing
+test-results/
+playwright-report/
+coverage/
+e2e/
+
+# Vite and Vitest
+.vite/
+.vitest/
+
+# Environment
+.env
+.env.*
+
+# Git and IDE
+.git/
+.vscode/
+.idea/
