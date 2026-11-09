@@ -4,6 +4,8 @@ services:
       context: ./backend
     ports:
       - "8001:8000"
+    environment:
+      API_STATUS_MONITOR_DB_PATH: /app/data/api_status_monitor.db
     volumes:
       - api_status_data:/app/data
 

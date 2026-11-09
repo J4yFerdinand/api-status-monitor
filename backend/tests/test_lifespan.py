@@ -13,7 +13,11 @@ def test_lifespan_does_not_start_monitor_when_disabled(monkeypatch):
     nonlocal monitor_started
     monitor_started = True
 
-  monkeypatch.setenv("API_STATUS_MONITOR_DISABLE_MONITOR", "true")
+  monkeypatch.setattr(
+    main_module.settings,
+    "disable_monitor",
+    True,
+  )
   monkeypatch.setattr(main_module, "monitor", fake_monitor)
 
   with TestClient(main_module.app) as client:

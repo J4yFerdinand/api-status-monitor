@@ -1,28 +1,19 @@
-import os
 import sqlite3
 from contextlib import contextmanager
 from pathlib import Path
 from typing import Iterator  # noqa: UP035
 
-DEFAULT_DATABASE_PATH = (
-  Path(__file__).resolve().parent.parent
-  / "data"
-  / "api_status_monitor.db"
-)
+from app.settings import settings
 
-DATABASE_PATH = Path(
-  os.environ.get(
-    "API_STATUS_MONITOR_DB_PATH",
-    str(DEFAULT_DATABASE_PATH),
-  )
-)
 
 @contextmanager
 def get_connection(
   database_path: str | Path | None = None,
 ) -> Iterator[sqlite3.Connection]:
   path = str(
-    DATABASE_PATH if database_path is None else database_path
+    settings.database_path
+    if database_path is None
+    else database_path
   )
 
   if path != ":memory:":
@@ -40,6 +31,7 @@ def get_connection(
     raise
   finally:
     connection.close()
+
 
 def initialize_database(
   database_path: str | Path | None = None,

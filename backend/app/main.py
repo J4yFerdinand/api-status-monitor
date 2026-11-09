@@ -1,5 +1,4 @@
 import asyncio
-import os
 from contextlib import asynccontextmanager
 from typing import Literal
 
@@ -10,6 +9,7 @@ from pydantic import BaseModel, HttpUrl
 
 from app.checker import check_url
 from app.monitor import monitor
+from app.settings import settings
 from app.status import build_health_result
 from app.storage import (
   create_endpoint,  # POST /endpoints
@@ -30,23 +30,18 @@ class EndpointCreate(BaseModel):
   url: HttpUrl
   method: Literal["GET"]
 
+
 class EndpointUpdate(BaseModel):
   name: str | None = None
   url: HttpUrl | None = None
   method: Literal["GET"] | None = None
 
+
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-  disable_monitor = (
-    os.environ.get(
-      "API_STATUS_MONITOR_DISABLE_MONITOR",
-      "false",
-    ).lower() == "true"
-  )
-
   monitor_task = None
 
-  if not disable_monitor:
+  if not settings.disable_monitor:
     monitor_task = asyncio.create_task(monitor())
 
   try:
@@ -60,14 +55,15 @@ async def lifespan(app: FastAPI):
       except asyncio.CancelledError:
         pass
 
+
 app = FastAPI(lifespan=lifespan)
 
 app.add_middleware(
   CORSMiddleware,
-  allow_origins=["http://localhost:5173"],
+  allow_origins=settings.cors_origins,
   allow_credentials=True,
   allow_methods=["*"],
-  allow_headers=["*"]
+  allow_headers=["*"],
 )
 
 
@@ -91,9 +87,11 @@ async def http_exception_handler(
     }
   )
 
+
 @app.get("/health")
 async def health_check():
   return {"status": "ok"}
+
 
 #* Create endpoints
 @app.post(
@@ -103,10 +101,12 @@ async def health_check():
 async def create_endpoint_route(endpoint: EndpointCreate):
   return create_endpoint(endpoint.model_dump())
 
+
 #* List endpoints
 @app.get("/endpoints")
 async def list_endpoints_route():
   return list_endpoints()
+
 
 #* Get an endpoint
 @app.get("/endpoints/{endpoint_id}")
@@ -121,8 +121,9 @@ async def get_endpoint_route(endpoint_id: int):
         "message": "Endpoint not found",
       },
     )
-  
+
   return endpoint
+
 
 #* Get endpoint health history
 @app.get("/endpoints/{endpoint_id}/history")
@@ -140,10 +141,12 @@ async def get_endpoint_history_route(
         "message": "Endpoint not found",
       },
     )
+
   return list_health_checks(
     endpoint_id,
     limit=limit,
   )
+
 
 #* Get endpoint uptime metrics
 @app.get("/endpoints/{endpoint_id}/uptime")
@@ -158,7 +161,9 @@ async def get_endpoint_uptime_route(endpoint_id: int):
         "message": "Endpoint not found",
       },
     )
+
   return uptime
+
 
 #* Get endpoint response-time metrics
 @app.get("/endpoints/{endpoint_id}/response-times")
@@ -173,7 +178,9 @@ async def get_endpoint_response_times_route(endpoint_id: int):
         "message": "Endpoint not found",
       },
     )
+
   return response_times
+
 
 #* Update an endpoint
 @app.patch("/endpoints/{endpoint_id}")
@@ -202,8 +209,9 @@ async def update_endpoint_route(
         "message": "Endpoint not found",
       },
     )
-  
+
   return endpoint
+
 
 #* Delete an endpoint
 @app.delete(
@@ -217,10 +225,11 @@ async def delete_endpoint_route(endpoint_id: int):
     raise HTTPException(
       status_code=404,
       detail={
-        "code":"ENDPOINT_NOT_FOUND",
+        "code": "ENDPOINT_NOT_FOUND",
         "message": "Endpoint not found",
       },
     )
+
 
 #* Health Checker
 @app.post("/endpoints/{endpoint_id}/check")
@@ -230,8 +239,8 @@ async def check_endpoint(endpoint_id: int):
   if endpoint is None:
     raise HTTPException(
       status_code=404,
-      detail={ 
-        "code": "ENDPOINT_NOT_FOUND", 
+      detail={
+        "code": "ENDPOINT_NOT_FOUND",
         "message": "Endpoint not found",
       },
     )

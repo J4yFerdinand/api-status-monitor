@@ -1,9 +1,7 @@
-
 FROM python:3.12-slim
 
 ENV PYTHONDONTWRITEBYTECODE=1 \
-  PYTHONUNBUFFERED=1 \
-  API_STATUS_MONITOR_DB_PATH=/app/data/api_status_monitor.db
+  PYTHONUNBUFFERED=1
 
 WORKDIR /app
 

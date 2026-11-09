@@ -8,6 +8,7 @@ dependencies = [
   "starlette>=1.8.0",
   "uvicorn[standard]",
   "httpx",
+  "pydantic-settings",
 ]
 
 [dependency-groups]
