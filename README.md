@@ -5,17 +5,20 @@ A lightweight application for monitoring the availability and response time of H
 ## Tech Stack
 
 ### Frontend
+
 - React
 - TypeScript
 - Vite
 
 ### Backend
+
 - Python 3.12+
 - FastAPI
 - SQLite
 - Pydantic Settings
 
 ### Development & Testing
+
 - Vitest
 - React Testing Library
 - Playwright
@@ -23,6 +26,7 @@ A lightweight application for monitoring the availability and response time of H
 - Ruff
 
 ### Infrastructure
+
 - Docker
 - Docker Compose
 
@@ -151,7 +155,7 @@ Frontend URL:
 
 `http://localhost:5173`
 
-## Docker Development
+## ## Docker Production-like Environment
 
 Build and start the application:
 
@@ -161,7 +165,7 @@ docker compose up --build -d
 
 The application will be available at:
 
-- Frontend: `http://localhost:5173`
+- Frontend: `http://localhost`
 - Backend: `http://127.0.0.1:8001`
 
 Docker Compose provides the environment variables required by each service.
@@ -175,6 +179,46 @@ docker compose down
 ```
 
 The persistent database volume is retained when using this command.
+
+## Deployment Status
+
+The initial production deployment (Milestone 33) is currently paused.
+
+### Current Status
+
+- Production build and Docker configuration completed.
+- Local production-like execution validated with Docker Compose.
+- SQLite persistence verified through a Docker volume.
+- Cloud provider evaluation completed, but no suitable free hosting option has been confirmed.
+
+### Deployment Constraints
+
+The deployment must meet the following requirements:
+
+- $0 recurring cost.
+- No credit or debit card required for registration.
+- Support for the existing Docker-based architecture.
+- Persistent storage compatible with SQLite.
+- No mandatory paid upgrades or commitments.
+
+Oracle Cloud Infrastructure Always Free was initially selected, but account registration requires a credit or debit card for verification. This prevents proceeding with the setup.
+
+Hugging Face Spaces was also evaluated but does not meet the current requirements for free persistent Docker hosting.
+
+### Current Decision
+
+The project will retain its existing architecture:
+
+- FastAPI backend.
+- React frontend served through Nginx.
+- SQLite database.
+- Docker Compose for container orchestration.
+
+No database migration or essential architectural changes will be introduced solely to enable deployment.
+
+Milestone 33 will remain paused until a hosting provider that satisfies all deployment requirements becomes available.
+
+Deployment activities will resume once a suitable provider is identified and verified.
 
 ## Testing & Quality
 
