@@ -3,19 +3,20 @@ services:
     build:
       context: ./backend
     ports:
-      - "8001:8000"
+      - "127.0.0.1:8001:8000"
     environment:
       API_STATUS_MONITOR_DB_PATH: /app/data/api_status_monitor.db
+      API_STATUS_MONITOR_CORS_ORIGINS: '["http://localhost"]'
     volumes:
       - api_status_data:/app/data
 
   frontend:
     build:
       context: ./frontend
+      args:
+        VITE_API_URL: http://localhost:8001
     ports:
-      - "5173:5173"
-    environment:
-      VITE_API_URL: http://127.0.0.1:8001
+      - "127.0.0.1:80:80"
     depends_on:
       - backend
 

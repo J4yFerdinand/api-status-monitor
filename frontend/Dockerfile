@@ -1,4 +1,5 @@
-FROM node:24-alpine
+# Stage 1: Build frontend
+FROM node:24-alpine AS build
 
 WORKDIR /app
 
@@ -8,6 +9,16 @@ RUN npm ci
 
 COPY . .
 
-EXPOSE 5173
+ARG VITE_API_URL
+ENV VITE_API_URL=$VITE_API_URL
 
-CMD ["npm", "run", "dev", "--", "--host", "0.0.0.0", "--port", "5173", "--strictPort"]
+RUN npm run build
+
+
+# Stage 2: Serve production build
+FROM nginx:alpine
+
+COPY nginx.conf /etc/nginx/conf.d/default.conf
+COPY --from=build /app/dist /usr/share/nginx/html
+
+EXPOSE 80
