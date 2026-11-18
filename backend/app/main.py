@@ -1,4 +1,5 @@
 import asyncio
+import logging
 from contextlib import asynccontextmanager
 from typing import Literal
 
@@ -8,6 +9,7 @@ from fastapi.responses import JSONResponse
 from pydantic import BaseModel, HttpUrl
 
 from app.checker import check_url
+from app.logging_config import configure_logging
 from app.monitor import monitor
 from app.settings import settings
 from app.status import build_health_result
@@ -24,6 +26,9 @@ from app.storage import (
   update_endpoint_health,  # POST /endpoints/{endpoint_id}/check
 )
 
+configure_logging()
+
+logger = logging.getLogger(__name__)
 
 class EndpointCreate(BaseModel):
   name: str
@@ -39,6 +44,8 @@ class EndpointUpdate(BaseModel):
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
+  logger.info("Application started")
+
   monitor_task = None
 
   if not settings.disable_monitor:

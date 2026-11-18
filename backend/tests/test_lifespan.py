@@ -1,4 +1,5 @@
 import asyncio
+import logging
 import threading
 
 from fastapi.testclient import TestClient
@@ -6,7 +7,12 @@ from fastapi.testclient import TestClient
 import app.main as main_module
 
 
-def test_lifespan_does_not_start_monitor_when_disabled(monkeypatch):
+def test_lifespan_does_not_start_monitor_when_disabled(
+  monkeypatch,
+  caplog,
+):
+  caplog.set_level(logging.INFO, logger="app.main")
+
   monitor_started = False
 
   async def fake_monitor():
@@ -26,6 +32,13 @@ def test_lifespan_does_not_start_monitor_when_disabled(monkeypatch):
     assert response.status_code == 200
 
   assert monitor_started is False
+
+  assert any(
+    record.name == "app.main"
+    and record.getMessage() == "Application started"
+    and record.levelno == logging.INFO
+    for record in caplog.records
+  )
 
 def test_lifespan_starts_and_cancels_monitor_by_default(monkeypatch):
   monitor_started = threading.Event()
