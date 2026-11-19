@@ -1,6 +1,9 @@
-import sqlite3  # noqa: F401, I001
+from app.database import (
+  check_database_connection,
+  get_connection,
+  initialize_database,
+)
 
-from app.database import get_connection, initialize_database
 
 def test_initialize_database_creates_tables_and_index(tmp_path):
   database_path = tmp_path / "test.db"
@@ -118,3 +121,34 @@ def test_deleting_endpoint_preserves_health_check_history(
   assert history["endpoint_name"] == "GitHub API"
   assert history["latency_ms"] == 142
   assert history["status_code"] == 200
+
+def test_check_database_connection_returns_false_when_missing(
+  tmp_path,
+):
+  database_path = tmp_path / "missing.db"
+
+  result = check_database_connection(database_path)
+
+  assert result is False
+  assert not database_path.exists()
+
+def test_check_database_connection_returns_true_when_available(
+  tmp_path,
+):
+  database_path = tmp_path / "test.db"
+
+  initialize_database(database_path)
+
+  result = check_database_connection(database_path)
+
+  assert result is True
+
+def test_check_database_connection_returns_false_for_invalid_database(
+  tmp_path,
+):
+  database_path = tmp_path / "invalid.db"
+  database_path.write_text("not a valid SQLite database")
+
+  result = check_database_connection(database_path)
+
+  assert result is False

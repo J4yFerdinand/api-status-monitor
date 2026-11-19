@@ -1,5 +1,5 @@
 import sqlite3
-from contextlib import contextmanager
+from contextlib import closing, contextmanager
 from pathlib import Path
 from typing import Iterator  # noqa: UP035
 
@@ -94,3 +94,27 @@ def initialize_database(
       ON health_checks (endpoint_id, checked_at);
       """
     )
+
+def check_database_connection(
+  database_path: str | Path | None = None,
+) -> bool:
+  path = Path(
+    settings.database_path
+    if database_path is None
+    else database_path
+  ).resolve()
+
+  if not path.is_file():
+    return False
+  
+  try:
+    with closing(
+      sqlite3.connect(
+        f"{path.as_uri()}?mode=ro",
+        uri=True,
+      )
+    ) as connection:
+      connection.execute("SELECT 1")
+    return True
+  except sqlite3.Error:
+    return False

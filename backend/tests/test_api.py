@@ -227,3 +227,53 @@ def test_get_endpoint_response_times_returns_404_for_missing_endpoint(
       "message": "Endpoint not found",
     },
   }
+
+def test_health_ready_returns_200_when_database_is_available(
+  monkeypatch,
+):
+  monkeypatch.setattr(
+    main_module,
+    "check_database_connection",
+    lambda: True,
+  )
+
+  response = client.get("/health/ready")
+
+  assert response.status_code == 200
+  assert response.json() == {
+    "status": "ok",
+    "database": "ok",
+  }
+
+def test_health_ready_returns_503_when_database_is_unavailable(
+  monkeypatch,
+):
+  monkeypatch.setattr(
+    main_module,
+    "check_database_connection",
+    lambda: False,
+  )
+
+  response = client.get("/health/ready")
+
+  assert response.status_code == 503
+  assert response.json() == {
+    "status": "error",
+    "database": "unavailable",
+  }
+
+def test_health_remains_available_when_database_is_unavailable(
+  monkeypatch,
+):
+  monkeypatch.setattr(
+    main_module,
+    "check_database_connection",
+    lambda: False,
+  )
+
+  response = client.get("/health")
+
+  assert response.status_code == 200
+  assert response.json() == {
+    "status": "ok",
+  }

@@ -9,6 +9,7 @@ from fastapi.responses import JSONResponse
 from pydantic import BaseModel, HttpUrl
 
 from app.checker import check_url
+from app.database import check_database_connection
 from app.logging_config import configure_logging
 from app.monitor import monitor
 from app.settings import settings
@@ -99,6 +100,21 @@ async def http_exception_handler(
 async def health_check():
   return {"status": "ok"}
 
+
+@app.get("/health/ready")
+async def readiness_check():
+  if not check_database_connection():
+    return JSONResponse(
+      status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+      content={
+        "status": "error",
+        "database": "unavailable",
+      },
+    )
+  return {
+    "status": "ok",
+    "database": "ok",
+  }
 
 #* Create endpoints
 @app.post(
