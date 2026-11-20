@@ -277,3 +277,22 @@ def test_health_remains_available_when_database_is_unavailable(
   assert response.json() == {
     "status": "ok",
   }
+
+def test_metrics_endpoint_returns_prometheus_format(monkeypatch):
+  expected_metrics = (
+    "# TYPE checks_total counter\n"
+    "checks_total 1\n"
+  )
+
+  monkeypatch.setattr(
+    main_module,
+    "render_metrics",
+    lambda: expected_metrics,
+  )
+
+  response = client.get("/metrics")
+
+  assert response.status_code == 200
+  assert response.text == expected_metrics
+  assert response.headers["content-type"].startswith("text/plain")
+  assert "version=0.0.4" in response.headers["content-type"]

@@ -3,6 +3,7 @@ import logging
 
 from app.checker import check_url
 from app.config import POLL_INTERVAL
+from app.metrics import record_check, set_monitor_running
 from app.status import build_health_result
 from app.storage import (
   list_endpoints,
@@ -14,6 +15,7 @@ logger = logging.getLogger(__name__)
 
 async def monitor():
   logger.info("Monitor started")
+  set_monitor_running(True)
 
   try:
     while True:
@@ -24,6 +26,11 @@ async def monitor():
 
         result = await check_url(str(endpoint["url"]))
         health_result = build_health_result(result)
+
+        record_check(
+          status=health_result["status"],
+          duration=result["response_time"]
+        )
 
         if health_result["status"] == "down":
           logger.warning(
@@ -54,6 +61,9 @@ async def monitor():
   except Exception:
     logger.exception("Unexpected error in monitoring cycle")
     raise
+
+  finally:
+    set_monitor_running(False)
 
 if __name__ == "__main__":
   asyncio.run(monitor())

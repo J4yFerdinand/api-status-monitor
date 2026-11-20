@@ -5,12 +5,13 @@ from typing import Literal
 
 from fastapi import FastAPI, HTTPException, Query, Request, status
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import JSONResponse
+from fastapi.responses import JSONResponse, PlainTextResponse
 from pydantic import BaseModel, HttpUrl
 
 from app.checker import check_url
 from app.database import check_database_connection
 from app.logging_config import configure_logging
+from app.metrics import record_check, render_metrics
 from app.monitor import monitor
 from app.settings import settings
 from app.status import build_health_result
@@ -115,6 +116,13 @@ async def readiness_check():
     "status": "ok",
     "database": "ok",
   }
+
+@app.get("/metrics", response_class=PlainTextResponse)
+async def metrics():
+  return PlainTextResponse(
+    content=render_metrics(),
+    media_type="text/plain; version=0.0.4; charset=utf-8",
+  )
 
 #* Create endpoints
 @app.post(
@@ -270,6 +278,11 @@ async def check_endpoint(endpoint_id: int):
 
   result = await check_url(str(endpoint["url"]))
   health_result = build_health_result(result)
+
+  record_check(
+    status=health_result["status"],
+    duration=result["response_time"],
+  )
 
   update_endpoint_health(
     endpoint_id,
