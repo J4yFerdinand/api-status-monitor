@@ -1,6 +1,25 @@
 # API Status Monitor
 
-A lightweight application for monitoring the availability and response time of HTTP APIs.
+## Overview
+
+API Status Monitor is a lightweight application for monitoring the availability and response times of HTTP APIs.
+
+It allows users to register and manage API endpoints, perform manual and automated health checks, and review historical monitoring data through a centralized dashboard.
+
+The application provides endpoint status information, response time tracking, uptime metrics, and basic operational observability.
+
+## Features
+
+- **Endpoint Management:** Register, update, and delete API endpoints.
+- **Manual Health Checks:** Trigger on-demand HTTP availability checks.
+- **Automated Monitoring:** Periodically check registered endpoints in the background.
+- **Response Time Monitoring:** Measure and track HTTP response times.
+- **Health Check History:** Store and retrieve historical health check results.
+- **Uptime Metrics:** Track endpoint availability over time.
+- **Historical Response Time Metrics:** Review response time trends.
+- **Operational Observability:** Centralized logging, health diagnostics, and application metrics.
+- **Persistent Storage:** Store monitoring data in a SQLite database.
+- **Endpoint Status Classification:** Classify endpoint health as operational, slow, down, or unknown.
 
 ## Tech Stack
 
@@ -30,29 +49,75 @@ A lightweight application for monitoring the availability and response time of H
 - Docker
 - Docker Compose
 
+## Architecture Overview
+
+API Status Monitor follows a simple client-server architecture composed of a React frontend, a FastAPI backend, and a SQLite database.
+
+### Application Components
+
+- **Frontend:** A React application built with TypeScript and Vite, providing the user interface for endpoint management and monitoring results.
+- **Web Server:** Nginx serves the compiled frontend application in the Docker production-like environment.
+- **Backend:** A FastAPI application exposes the REST API, performs HTTP health checks, manages monitoring tasks, and handles application logic.
+- **Database:** SQLite stores registered endpoints and historical health check results.
+
+### Application Flow
+
+1. The browser loads the React application served by Nginx.
+2. The frontend communicates with the FastAPI backend through HTTP requests.
+3. The backend processes API requests and performs health checks against registered endpoints.
+4. Monitoring results and historical data are stored in SQLite.
+5. The frontend retrieves and displays endpoint status and monitoring information.
+
+### Docker Environment
+
+Docker Compose orchestrates the frontend and backend services.
+
+- The frontend container builds the React application and serves its static files through Nginx.
+- The backend container runs the FastAPI application using Uvicorn.
+- A named Docker volume (`api_status_data`) persists the SQLite database across container restarts and recreations.
+
+The application uses separate frontend and backend services while keeping database storage local to the backend container through a persistent volume.
+
 ## Project Structure
 
 ```text
 api-status-monitor/
 ├── backend/
 │   ├── app/
+│   │   ├── checker.py
+│   │   ├── config.py
+│   │   ├── database.py
+│   │   ├── logging_config.py
+│   │   ├── main.py
+│   │   ├── metrics.py
+│   │   ├── monitor.py
+│   │   ├── settings.py
+│   │   ├── status.py
+│   │   └── storage.py
 │   ├── data/
 │   ├── scripts/
 │   ├── tests/
+│   ├── .dockerignore
 │   ├── .env.example
 │   ├── Dockerfile
 │   └── pyproject.toml
 ├── frontend/
 │   ├── e2e/
 │   ├── src/
+│   ├── public/
+│   ├── .dockerignore
 │   ├── .env.example
 │   ├── Dockerfile
-│   └── package.json
+│   ├── nginx.conf
+│   ├── package.json
+│   ├── package-lock.json
+│   ├── playwright.config.ts
+│   └── vite.config.ts
 ├── compose.yaml
 └── README.md
 ```
 
-- `backend/data/` is generated automatically when the local database is initialized.
+- `backend/data/` stores the local SQLite database and is generated automatically when the database is initialized.
 
 ## Prerequisites
 
@@ -70,7 +135,7 @@ The application uses environment variables to configure the backend and frontend
 
 | Variable | Description | Default |
 |---|---|---|
-| `API_STATUS_MONITOR_DB_PATH` | SQLite database path | `backend/data/api_status_monitor.db` |
+| `API_STATUS_MONITOR_DB_PATH` | SQLite database file path | `backend/data/api_status_monitor.db` |
 | `API_STATUS_MONITOR_DISABLE_MONITOR` | Disables the background monitoring task | `false` |
 | `API_STATUS_MONITOR_CORS_ORIGINS` | Allowed CORS origins | `["http://localhost:5173"]` |
 
@@ -155,7 +220,7 @@ Frontend URL:
 
 `http://localhost:5173`
 
-## ## Docker Production-like Environment
+## Docker Production-like Environment
 
 Build and start the application:
 
@@ -179,6 +244,74 @@ docker compose down
 ```
 
 The persistent database volume is retained when using this command.
+
+## API Documentation
+
+The backend exposes a REST API for endpoint management, health monitoring, historical data retrieval, and operational diagnostics.
+
+### Base URL
+
+- Local development: `http://127.0.0.1:8000`
+- Docker environment: `http://127.0.0.1:8001`
+
+### Health & Observability
+
+| Method | Endpoint | Description |
+|---|---|---|
+| `GET` | `/health` | Checks whether the application is running. |
+| `GET` | `/health/ready` | Checks application readiness and database connectivity. |
+| `GET` | `/metrics` | Exposes application metrics in Prometheus text format. |
+
+### Endpoint Management
+
+| Method | Endpoint | Description |
+|---|---|---|
+| `POST` | `/endpoints` | Registers a new API endpoint. |
+| `GET` | `/endpoints` | Retrieves all registered endpoints. |
+| `GET` | `/endpoints/{endpoint_id}` | Retrieves a specific endpoint. |
+| `PATCH` | `/endpoints/{endpoint_id}` | Updates an existing endpoint. |
+| `DELETE` | `/endpoints/{endpoint_id}` | Deletes an endpoint. |
+
+### Monitoring Data
+
+| Method | Endpoint | Description |
+|---|---|---|
+| `GET` | `/endpoints/{endpoint_id}/history` | Retrieves historical health check results. |
+| `GET` | `/endpoints/{endpoint_id}/uptime` | Retrieves endpoint uptime metrics. |
+| `GET` | `/endpoints/{endpoint_id}/response-times` | Retrieves historical response-time metrics. |
+
+The history endpoint accepts an optional `limit` query parameter. Its default value is `100`, with a minimum of `1` and a maximum of `500`.
+
+### Manual Health Checks
+
+| Method | Endpoint | Description |
+|---|---|---|
+| `POST` | `/endpoints/{endpoint_id}/check` | Triggers an on-demand health check for a registered endpoint and records the result. |
+
+### API Responses
+
+The API uses standard HTTP status codes to communicate request results.
+
+Some relevant examples include:
+
+- `200 OK`: Successful retrieval or operation.
+- `201 Created`: Endpoint successfully registered.
+- `204 No Content`: Endpoint successfully deleted.
+- `400 Bad Request`: Invalid update request, such as an empty update.
+- `404 Not Found`: Requested endpoint does not exist.
+- `503 Service Unavailable`: Readiness check failed because the database is unavailable.
+
+### Interactive API Documentation
+
+FastAPI automatically generates interactive API documentation based on the application's OpenAPI specification.
+
+When the backend is running, the documentation is available at:
+
+- **Swagger UI:** `/docs`
+- **ReDoc:** `/redoc`
+- **OpenAPI specification:** `/openapi.json`
+
+These endpoints allow developers to explore the available API operations, inspect request and response schemas, and interact with the API.
 
 ## Deployment Status
 
