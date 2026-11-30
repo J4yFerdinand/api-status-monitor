@@ -117,6 +117,7 @@ api-status-monitor/
 │   └── pyproject.toml
 ├── docs/
 │   ├── architecture.md
+│   ├── decisions.md
 │   └── screenshots/
 │       ├── dashboard.png
 │       └── response-times.png
