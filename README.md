@@ -21,6 +21,20 @@ The application provides endpoint status information, response time tracking, up
 - **Persistent Storage:** Store monitoring data in a SQLite database.
 - **Endpoint Status Classification:** Classify endpoint health as operational, slow, down, or unknown.
 
+## Screenshots
+
+### Dashboard
+
+The dashboard displays monitored endpoints, their current availability status, HTTP response codes, and response times.
+
+![API Status Monitor Dashboard](docs/screenshots/dashboard.png)
+
+### Historical Response Times
+
+The historical statistics view displays average, minimum, and maximum response latency, along with the number of valid measurements.
+
+![Historical Response Times](docs/screenshots/response-times.png)
+
 ## Tech Stack
 
 ### Frontend
@@ -101,6 +115,11 @@ api-status-monitor/
 │   ├── .env.example
 │   ├── Dockerfile
 │   └── pyproject.toml
+├── docs/
+│   ├── architecture.md
+│   └── screenshots/
+│       ├── dashboard.png
+│       └── response-times.png
 ├── frontend/
 │   ├── e2e/
 │   ├── src/
