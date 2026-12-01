@@ -8,6 +8,8 @@ It allows users to register and manage API endpoints, perform manual and automat
 
 The application provides endpoint status information, response time tracking, uptime metrics, and basic operational observability.
 
+For a detailed overview of the problem, solution, architecture, engineering decisions, and testing approach, see the [Project Case Study](docs/case-study.md).
+
 ## Features
 
 - **Endpoint Management:** Register, update, and delete API endpoints.
@@ -76,11 +78,11 @@ API Status Monitor follows a simple client-server architecture composed of a Rea
 
 ### Application Flow
 
-1. The browser loads the React application served by Nginx.
-2. The frontend communicates with the FastAPI backend through HTTP requests.
-3. The backend processes API requests and performs health checks against registered endpoints.
-4. Monitoring results and historical data are stored in SQLite.
-5. The frontend retrieves and displays endpoint status and monitoring information.
+1. The browser requests the compiled frontend assets from Nginx.
+2. Nginx serves the static React application to the browser.
+3. The React application communicates directly with the FastAPI backend through HTTP requests.
+4. The backend processes API requests, performs health checks, and stores monitoring results in SQLite.
+5. The frontend retrieves and displays endpoint status and historical monitoring information.
 
 ### Docker Environment
 
@@ -117,6 +119,7 @@ api-status-monitor/
 │   └── pyproject.toml
 ├── docs/
 │   ├── architecture.md
+│   ├── case-study.md
 │   ├── decisions.md
 │   └── screenshots/
 │       ├── dashboard.png
