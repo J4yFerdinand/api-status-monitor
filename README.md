@@ -1,14 +1,24 @@
 # API Status Monitor
 
+**A Full-Stack Application for HTTP API Monitoring.**
+
+API Status Monitor is a full-stack web application designed to monitor the availability and response times of HTTP APIs. It provides a centralized dashboard to track endpoint health, analyze historical performance metrics, and identify potential service disruptions.
+
+**Project Status:** Core Development Completed · Portfolio Preparation Completed · External Deployment Paused
+
 ## Overview
 
-API Status Monitor is a lightweight application for monitoring the availability and response times of HTTP APIs.
+Users can register API endpoints, trigger manual health checks, and rely on automated background monitoring to track service availability.
 
-It allows users to register and manage API endpoints, perform manual and automated health checks, and review historical monitoring data through a centralized dashboard.
+Historical monitoring data provides visibility into endpoint uptime and response-time trends, helping users identify performance degradation and potential service disruptions.
 
-The application provides endpoint status information, response time tracking, uptime metrics, and basic operational observability.
+The application follows a client-server architecture built with React, TypeScript, FastAPI, and SQLite.
 
-For a detailed overview of the problem, solution, architecture, engineering decisions, and testing approach, see the [Project Case Study](docs/case-study.md).
+**Explore the Project:**
+
+- [Case Study](docs/case-study.md)
+- [Architecture](docs/architecture.md)
+- [Technical Decisions](docs/decisions.md)
 
 ## Features
 
@@ -22,6 +32,55 @@ For a detailed overview of the problem, solution, architecture, engineering deci
 - **Operational Observability:** Centralized logging, health diagnostics, and application metrics.
 - **Persistent Storage:** Store monitoring data in a SQLite database.
 - **Endpoint Status Classification:** Classify endpoint health as operational, slow, down, or unknown.
+
+## Technical Highlights
+
+### 1. Asynchronous HTTP Monitoring Engine
+
+The application implements an asynchronous HTTP monitoring engine using **HTTPX** and Python's `async`/`await` capabilities.
+
+- **Asynchronous HTTP requests:** Uses HTTPX to perform endpoint health checks with a configured request timeout.
+- **Response time measurement:** Measures request duration using Python's high-resolution performance counter.
+- **Separation of responsibilities:** Keeps HTTP request execution separate from health status classification and result construction.
+- **Error handling:** Handles timeout, connection, and remote protocol errors, translating them into consistent monitoring results.
+- **Background task lifecycle:** Integrates the monitoring loop with FastAPI's lifespan management, including task creation and graceful cancellation during application shutdown.
+
+This design provides a clear separation between HTTP monitoring, health classification, and background task orchestration.
+
+### 2. Persistent Monitoring History and Metrics
+
+The application uses **SQLite** to maintain current endpoint health information and persistent monitoring history.
+
+- **Current state and historical records:** Separates each endpoint's latest health status from individual health check records.
+- **Persistent monitoring history:** Stores response times, HTTP status codes, health classifications, errors, and timestamps for each check.
+- **Historical context preservation:** Retains endpoint names and URLs in health check records, allowing historical data to remain meaningful even after an endpoint is deleted.
+- **Database integrity:** Uses foreign key constraints, indexed queries, parameterized SQL statements, and transaction handling.
+- **Historical metrics:** Calculates endpoint uptime and response-time statistics from persisted monitoring records.
+
+This approach provides persistent monitoring data, supports historical performance analysis, and maintains data integrity through SQLite's relational features.
+
+### 3. Containerized Full-Stack Architecture
+
+The application uses **Docker Compose** to orchestrate separate frontend and backend services.
+
+- **Service separation:** Runs the React frontend and FastAPI backend in independent containers.
+- **Multi-stage frontend build:** Uses Node.js to compile the frontend and Nginx as a lightweight production runtime for serving static assets.
+- **Containerized backend:** Packages the FastAPI application with its Python dependencies and runs it through Uvicorn.
+- **Persistent database storage:** Uses a named Docker volume to preserve SQLite data across container restarts and recreations.
+- **Environment-based configuration:** Supplies service-specific configuration through Docker Compose build arguments and environment variables.
+
+This architecture provides a reproducible containerized environment while keeping application services and persistent database storage separated.
+
+### 4. Application Observability
+
+The application provides built-in observability capabilities through health diagnostics, application metrics, and consistent logging.
+
+- **Health and readiness checks:** Exposes dedicated endpoints to verify application availability and SQLite database connectivity.
+- **Prometheus-compatible metrics:** Publishes monitoring counters, check duration aggregates, and monitor execution state through a Prometheus text exposition endpoint.
+- **Consistent application logging:** Configures application logs with timestamps, severity levels, logger names, and messages.
+- **Normalized API errors:** Uses a global exception handler to return consistent error response structures and application-specific error codes.
+
+These capabilities provide visibility into application health, monitoring activity, and API errors, supporting operational diagnostics and troubleshooting.
 
 ## Screenshots
 
@@ -196,11 +255,23 @@ Navigate to the backend directory:
 cd backend
 ```
 
-Create and activate a virtual environment:
+Create a virtual environment:
 
 ```bash
 python -m venv .venv
+```
+
+Activate the virtual environment:
+
+```bash
+# Windows (PowerShell)
+.venv\Scripts\Activate.ps1
+
+# Windows (Git Bash)
 source .venv/Scripts/activate
+
+# Linux / macOS
+source .venv/bin/activate
 ```
 
 Install the project and development dependencies:
@@ -377,6 +448,16 @@ Milestone 33 will remain paused until a hosting provider that satisfies all depl
 Deployment activities will resume once a suitable provider is identified and verified.
 
 ## Testing & Quality
+
+The project includes automated backend, frontend, and end-to-end tests.
+
+**Test Results:**
+
+- Backend: 71 tests passed.
+- Frontend: 3 tests passed.
+- End-to-End: 11 tests passed.
+
+**Total: 85 automated tests passed.**
 
 ### Backend
 

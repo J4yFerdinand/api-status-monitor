@@ -36,9 +36,10 @@ flowchart TD
   Metrics[Metrics Module]
 
   User --> Browser
-  Browser --> Nginx
-  Nginx --> Frontend
-  Browser -->|API requests initiated by frontend| API
+  Browser -->|Requests frontend assets| Nginx
+  Nginx -->|Serves compiled static assets| Browser
+  Browser -->|Runs| Frontend
+  Frontend -->|REST API requests| API
 
   API --> Checker
   API --> Storage
@@ -170,7 +171,7 @@ The checker handles the following errors:
 
 - Timeout
 - Connection error
-- Invalid HTTP response
+- Remote protocol error
 
 The checker is responsible for obtaining the HTTP result. Status classification is handled separately by `status.py`.
 
@@ -500,7 +501,7 @@ The logging configuration uses:
 - Logger name.
 - Log message.
 
-The monitoring engine logs startup, endpoint checks, failures, unexpected exceptions, and cancellation events.
+The monitoring engine logs startup, endpoint failures, cancellation events, and unexpected exceptions. Routine check results and polling details are logged at DEBUG level.
 
 ### 8.3 Health and Readiness Checks
 
